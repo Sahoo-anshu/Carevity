@@ -1,12 +1,32 @@
+# Gradle files
 .gradle/
-.idea/
-.kotlin/
 build/
 app/build/
+.kotlin/
+
+# Local configuration file
 local.properties
-*.iml
+
+# Android Studio generated files
 captures/
 .externalNativeBuild/
 .cxx/
-*.apk
 *.aab
+*.apk
+output-metadata.json
+
+# IntelliJ
+*.iml
+.idea/
+misc.xml
+deploymentTargetDropDown.xml
+render.experimental.xml
+
+# Logs and profiling
+*.log
+*.hprof
+
+# Keystore and Google Services
+*.jks
+*.keystore
+google-services.json
