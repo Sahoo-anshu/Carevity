@@ -1,5 +1,6 @@
 package com.carevity.dashboard
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -26,6 +27,21 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
+import androidx.compose.material.icons.filled.AccessibilityNew
+import androidx.compose.material.icons.filled.Bedtime
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Insights
+import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.Smartphone
+import androidx.compose.material.icons.filled.WaterDrop
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
@@ -46,6 +62,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontFamily
@@ -54,6 +71,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.milliseconds
 
 private val Obsidian = Color(0xFF11161A)
 private val Surface = Color(0xFF1A2026)
@@ -62,6 +80,7 @@ private val OnSurface = Color(0xFFF1F5F9)
 private val Secondary = Color(0xFFFB923C)
 private val Muted = Color(0xFF94A3B8)
 private val NavSurface = Color(0xFF1A2026)
+private val SurfaceLow = Color(0xFF222930)
 private val VoiceOrb = Color(0xFF202326)
 private val Primary = Color(0xFF2DD4BF)
 private val OnPrimary = Color(0xFF042F2E)
@@ -73,17 +92,8 @@ private enum class Destination(
 ) {
     Twin("Twin"),
     Coach("Coach"),
-    AI("AI"),
     Squad("Squad"),
     Scorecard("Scorecard"),
-}
-
-private enum class ChallengeCategory(
-    val label: String,
-) {
-    Daily("Daily Micro"),
-    ThirtyDay("30-Day Quests"),
-    Squad("Squad Quests"),
 }
 
 class MainActivity : ComponentActivity() {
@@ -121,7 +131,9 @@ fun CareVityDashboard() {
         ) {
             when (selectedDestination) {
                 Destination.Twin -> TwinDashboard()
-                Destination.AI -> AiCoachDashboard()
+                Destination.Coach -> AiCoachDashboard()
+                Destination.Squad -> SquadDashboard()
+                Destination.Scorecard -> ScorecardDashboard()
                 else -> BlankDestination()
             }
         }
@@ -137,7 +149,7 @@ private fun AiCoachDashboard() {
 
     LaunchedEffect(isPreviewing, selectedLanguage) {
         if (isPreviewing) {
-            delay(1_600)
+            delay(1_600.milliseconds)
             val demoTurn = voiceDemoTurn(selectedLanguage)
             transcript = demoTurn.first
             coachReply = demoTurn.second
@@ -228,6 +240,659 @@ private fun AiCoachDashboard() {
     }
 }
 
+private data class SquadMember(
+    val name: String,
+    val rank: Int,
+    val completedHabits: Int,
+    val points: String,
+    val streakDays: Int? = null,
+    val isCurrentUser: Boolean = false,
+    val canNudge: Boolean = false,
+)
+
+@Composable
+private fun SquadDashboard() {
+    val context = LocalContext.current
+    val members = listOf(
+        SquadMember("Riya Sharma", 1, 4, "1,580 pts", streakDays = 21),
+        SquadMember("$CURRENT_USER_NAME (You)", 2, 3, "1,420 pts", streakDays = 18, isCurrentUser = true),
+        SquadMember("Ananya Verma", 3, 2, "1,290 pts", canNudge = true),
+        SquadMember("Kabir Nair", 4, 1, "980 pts", canNudge = true),
+    )
+    var nudgedMembers by remember { mutableStateOf(emptySet<String>()) }
+
+    Column(
+        modifier = Modifier
+            .widthIn(max = 390.dp)
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(top = 32.dp, bottom = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
+    ) {
+        DashboardHeader()
+
+        Column(
+            modifier = Modifier.padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Primary, RoundedCornerShape(12.dp))
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Active Squad · 4 Members",
+                            color = OnPrimary.copy(alpha = 0.8f),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            text = "Founders & Night Owls",
+                            color = OnPrimary,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .background(PrimaryContainer, RoundedCornerShape(999.dp))
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                    ) {
+                        Text(
+                            text = "1.5x Boost",
+                            color = Color(0xFF99F6E4),
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
+                Text(
+                    text = "Everyone needs 3/4 habits today to lock the group streak multiplier.",
+                    color = OnPrimary.copy(alpha = 0.9f),
+                    fontSize = 13.sp,
+                )
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "Weekly Leaderboard",
+                        color = OnSurface,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = "Mon–Sun",
+                        color = Muted,
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 11.sp,
+                    )
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    members.forEach { member ->
+                        SquadMemberCard(
+                            member = member,
+                            isNudged = member.name in nudgedMembers,
+                            onNudge = {
+                                nudgedMembers = nudgedMembers + member.name
+                            },
+                        )
+                    }
+                }
+            }
+
+            Button(
+                onClick = {
+                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(
+                            Intent.EXTRA_TEXT,
+                            "Join my squad, Founders & Night Owls, on CareVity! Let's build healthier habits together.",
+                        )
+                    }
+                    context.startActivity(
+                        Intent.createChooser(shareIntent, "Invite a friend"),
+                    )
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, Border, RoundedCornerShape(8.dp)),
+                shape = RoundedCornerShape(8.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Surface,
+                    contentColor = Primary,
+                ),
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.PersonAdd,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                    tint = Primary,
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "Invite Friend to Squad",
+                    color = Primary,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SquadMemberCard(
+    member: SquadMember,
+    isNudged: Boolean,
+    onNudge: () -> Unit,
+) {
+    val cardBackground = if (member.isCurrentUser) SurfaceLow else Surface
+    val cardBorder = if (member.isCurrentUser) Primary else Border
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(cardBackground, RoundedCornerShape(10.dp))
+            .border(1.dp, cardBorder, RoundedCornerShape(10.dp))
+            .padding(horizontal = 10.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = "#${member.rank}",
+            modifier = Modifier.width(22.dp),
+            color = when (member.rank) {
+                1, 2 -> Primary
+                else -> Muted
+            },
+            fontFamily = FontFamily.Monospace,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Box(
+            modifier = Modifier
+                .size(38.dp)
+                .background(PrimaryContainer, CircleShape)
+                .border(1.dp, cardBorder, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = member.name.first().toString(),
+                color = Primary,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                text = member.name,
+                color = if (member.isCurrentUser) Primary else OnSurface,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                repeat(4) { index ->
+                    Box(
+                        modifier = Modifier
+                            .size(8.dp)
+                            .background(
+                                color = if (index < member.completedHabits) Secondary else Border,
+                                shape = CircleShape,
+                            ),
+                    )
+                }
+                Spacer(modifier = Modifier.width(3.dp))
+                Text(
+                    text = "${member.completedHabits}/4 today",
+                    color = if (member.isCurrentUser) Muted else Secondary,
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 9.sp,
+                    maxLines = 1,
+                )
+            }
+        }
+        Column(
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            Text(
+                text = member.points,
+                color = if (member.isCurrentUser) Primary else OnSurface,
+                fontFamily = FontFamily.Monospace,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                softWrap = false,
+            )
+            if (member.streakDays != null) {
+                Text(
+                    text = "${member.streakDays}d streak",
+                    color = if (member.isCurrentUser) Secondary else Secondary,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            } else if (member.canNudge) {
+                Box(
+                    modifier = Modifier
+                        .background(
+                            color = if (isNudged) PrimaryContainer else SurfaceLow,
+                            shape = RoundedCornerShape(6.dp),
+                        )
+                        .border(1.dp, Border, RoundedCornerShape(6.dp))
+                        .clickable(enabled = !isNudged, onClick = onNudge)
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                ) {
+                    Text(
+                        text = if (isNudged) "Nudged ✓" else "Nudge",
+                        color = if (isNudged) Color(0xFF99F6E4) else Primary,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ScorecardDashboard() {
+    var showMonthly by remember { mutableStateOf(false) }
+
+    Column(
+        modifier = Modifier
+            .widthIn(max = 390.dp)
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(top = 32.dp, bottom = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
+    ) {
+        DashboardHeader()
+
+        Column(
+            modifier = Modifier.padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Surface, RoundedCornerShape(12.dp))
+                    .border(1.dp, Border, RoundedCornerShape(12.dp))
+                    .padding(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(56.dp)
+                        .background(PrimaryContainer, CircleShape)
+                        .border(1.dp, Border, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = CURRENT_USER_NAME.take(1),
+                        color = Primary,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+                Column {
+                    Text(
+                        text = CURRENT_USER_NAME,
+                        color = OnSurface,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        text = "Energy & Focus · BMI 22.4",
+                        color = Muted,
+                        fontSize = 12.sp,
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Health Scorecard",
+                    color = OnSurface,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                Row(
+                    modifier = Modifier
+                        .background(Surface, RoundedCornerShape(8.dp))
+                        .border(1.dp, Border, RoundedCornerShape(8.dp))
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    ScorecardPeriodTab(
+                        text = "Weekly",
+                        selected = !showMonthly,
+                        onClick = { showMonthly = false },
+                    )
+                    ScorecardPeriodTab(
+                        text = "Monthly",
+                        selected = showMonthly,
+                        onClick = { showMonthly = true },
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                ScorecardMetric(
+                    modifier = Modifier.weight(1f),
+                    label = "Habit Wins",
+                    value = if (showMonthly) "62 / 72" else "24 / 28",
+                    valueColor = Secondary,
+                )
+                ScorecardMetric(
+                    modifier = Modifier.weight(1f),
+                    label = "Avg Sleep",
+                    value = if (showMonthly) "7h 12m" else "7h 18m",
+                    valueColor = Primary,
+                )
+                ScorecardMetric(
+                    modifier = Modifier.weight(1f),
+                    label = "Screen Drop",
+                    value = if (showMonthly) "-24%" else "-18%",
+                    valueColor = Secondary,
+                )
+            }
+
+            ScorecardTrendCard(showMonthly = showMonthly)
+
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "Sensor & Profile Settings",
+                    color = OnSurface,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Surface, RoundedCornerShape(12.dp))
+                        .border(1.dp, Border, RoundedCornerShape(12.dp)),
+                ) {
+                    ScorecardSettingRow(
+                        title = "Phone Motion & Sleep Sync",
+                        subtitle = "Zero-wearable passive tracking",
+                        trailing = "ON",
+                        trailingColor = Primary,
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(Border),
+                    )
+                    ScorecardSettingRow(
+                        title = "Voice Coach Language",
+                        subtitle = "English + Hinglish",
+                        trailing = "›",
+                        trailingColor = Muted,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ScorecardPeriodTab(
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .background(
+                color = if (selected) Obsidian else Color.Transparent,
+                shape = RoundedCornerShape(6.dp),
+            )
+            .border(
+                width = if (selected) 1.dp else 0.dp,
+                color = if (selected) Border else Color.Transparent,
+                shape = RoundedCornerShape(6.dp),
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 7.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            color = if (selected) Primary else Muted,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+    }
+}
+
+@Composable
+private fun ScorecardMetric(
+    modifier: Modifier,
+    label: String,
+    value: String,
+    valueColor: Color,
+) {
+    Column(
+        modifier = modifier
+            .background(Surface, RoundedCornerShape(10.dp))
+            .border(1.dp, Border, RoundedCornerShape(10.dp))
+            .padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(
+            text = label,
+            color = Muted,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = value,
+            color = valueColor,
+            fontFamily = FontFamily.Monospace,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            softWrap = false,
+        )
+    }
+}
+
+@Composable
+private fun ScorecardTrendCard(showMonthly: Boolean) {
+    val energyHeights = if (showMonthly) {
+        listOf(0.58f, 0.66f, 0.76f, 0.72f, 0.84f, 0.94f, 0.88f)
+    } else {
+        listOf(0.60f, 0.67f, 0.80f, 0.75f, 0.83f, 1f, 0.92f)
+    }
+    val screenHeights = if (showMonthly) {
+        listOf(0.78f, 0.68f, 0.62f, 0.54f, 0.50f, 0.42f, 0.34f)
+    } else {
+        listOf(0.80f, 0.60f, 0.50f, 0.40f, 0.50f, 0.40f, 0.33f)
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Surface, RoundedCornerShape(12.dp))
+            .border(1.dp, Border, RoundedCornerShape(12.dp))
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Top,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Energy vs. Screen Time",
+                    color = OnSurface,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    text = "Lower night screen time boosted energy +24%",
+                    color = Muted,
+                    fontSize = 11.sp,
+                )
+            }
+            Text(
+                text = if (showMonthly) "30d trend" else "7d trend",
+                color = Secondary,
+                fontFamily = FontFamily.Monospace,
+                fontSize = 11.sp,
+            )
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(120.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            val days = listOf("M", "T", "W", "T", "F", "S", "S")
+            days.forEachIndexed { index, day ->
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                        verticalAlignment = Alignment.Bottom,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(energyHeights[index])
+                                .background(Primary, RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp)),
+                        )
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(screenHeights[index])
+                                .background(Secondary, RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp)),
+                        )
+                    }
+                    Text(
+                        text = day,
+                        color = if (index == 6) Primary else Muted,
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 10.sp,
+                    )
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(18.dp),
+        ) {
+            ScorecardLegend(color = Primary, label = "Energy Score")
+            ScorecardLegend(color = Secondary, label = "Screen Time")
+        }
+    }
+}
+
+@Composable
+private fun ScorecardLegend(color: Color, label: String) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(9.dp)
+                .background(color, RoundedCornerShape(3.dp)),
+        )
+        Text(text = label, color = Muted, fontSize = 10.sp)
+    }
+}
+
+@Composable
+private fun ScorecardSettingRow(
+    title: String,
+    subtitle: String,
+    trailing: String,
+    trailingColor: Color,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 13.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(30.dp)
+                .background(Obsidian, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = if (title.startsWith("Phone")) "◉" else "文",
+                color = Primary,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                color = OnSurface,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(text = subtitle, color = Muted, fontSize = 11.sp)
+        }
+        Text(
+            text = trailing,
+            color = trailingColor,
+            fontSize = if (trailing == "›") 24.sp else 10.sp,
+            fontWeight = FontWeight.Bold,
+        )
+    }
+}
+
 private fun voiceDemoTurn(language: String): Pair<String, String> = when (language) {
     "हिन्दी" -> Pair(
         "आज सुबह बहुत व्यस्त थी और ऊर्जा कम लग रही है।",
@@ -264,12 +929,7 @@ private fun promptDemoReply(prompt: String, language: String): String = when (la
 @Composable
 private fun ChallengeHubContent(
     modifier: Modifier = Modifier,
-    showAllCategories: Boolean = false,
 ) {
-    var selectedCategory by remember {
-        mutableStateOf(ChallengeCategory.Daily)
-    }
-
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -288,70 +948,15 @@ private fun ChallengeHubContent(
             )
         }
 
-        if (showAllCategories) {
-            DailyChallenges()
-            ThirtyDayChallenges()
-            SquadChallenges()
-        } else {
-            ChallengeTabs(
-                selectedCategory = selectedCategory,
-                onCategorySelected = { selectedCategory = it },
-            )
-
-            when (selectedCategory) {
-                ChallengeCategory.Daily -> DailyChallenges()
-                ChallengeCategory.ThirtyDay -> ThirtyDayChallenges()
-                ChallengeCategory.Squad -> SquadChallenges()
-            }
-        }
+        DailyChallenges()
+        ThirtyDayChallenges()
+        SquadChallenges()
 
         Spacer(modifier = Modifier.height(12.dp))
     }
 }
 
-@Composable
-private fun ChallengeTabs(
-            selectedCategory: ChallengeCategory,
-            onCategorySelected: (ChallengeCategory) -> Unit,
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(44.dp)
-                    .background(Obsidian, RoundedCornerShape(8.dp))
-                    .border(1.dp, Border, RoundedCornerShape(8.dp))
-                    .padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                ChallengeCategory.entries.forEach { category ->
-                    val selected = category == selectedCategory
 
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .background(
-                                if (selected) Surface else Color.Transparent,
-                                RoundedCornerShape(8.dp),
-                            )
-                            .border(
-                                if (selected) 1.dp else 0.dp,
-                                if (selected) Border else Color.Transparent,
-                                RoundedCornerShape(8.dp),
-                            )
-                            .clickable { onCategorySelected(category) },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = category.label,
-                            color = if (selected) Primary else Muted,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
-                }
-            }
-        }
 
         @Composable
         private fun DailyChallenges() {
@@ -745,7 +1350,6 @@ private fun TwinDashboard() {
 
         ChallengeHubContent(
             modifier = Modifier.padding(horizontal = 16.dp),
-            showAllCategories = true,
         )
     }
 }
@@ -1197,78 +1801,19 @@ private fun NavigationIcon(
     destination: Destination,
     color: Color,
 ) {
-    Canvas(modifier = Modifier.size(24.dp)) {
-        val scale = size.minDimension / 24f
-        val stroke = 2.2f * scale
-
-        fun point(x: Float, y: Float) = Offset(x * scale, y * scale)
-        fun line(x1: Float, y1: Float, x2: Float, y2: Float) {
-            drawLine(
-                color = color,
-                start = point(x1, y1),
-                end = point(x2, y2),
-                strokeWidth = stroke,
-                cap = StrokeCap.Round,
-            )
-        }
-
-        when (destination) {
-            Destination.Twin -> {
-                drawCircle(color, radius = 2.1f * scale, center = point(12f, 4.5f))
-                line(12f, 8f, 12f, 17f)
-                line(5f, 9f, 19f, 9f)
-                line(5f, 7.5f, 5f, 10.5f)
-                line(19f, 7.5f, 19f, 10.5f)
-                line(12f, 17f, 7.5f, 22f)
-                line(12f, 17f, 16.5f, 22f)
-            }
-
-            Destination.Coach -> {
-                line(4f, 10f, 4f, 14f)
-                line(8f, 7f, 8f, 17f)
-                line(12f, 4f, 12f, 20f)
-                line(16f, 8f, 16f, 16f)
-                line(20f, 10f, 20f, 14f)
-            }
-
-            Destination.AI -> {
-                drawCircle(
-                    color = VoiceOrb,
-                    radius = size.minDimension / 2f,
-                    center = point(12f, 12f),
-                )
-                drawVoiceMic(OnSurface)
-            }
-
-            Destination.Squad -> {
-                drawCircle(color, radius = 2f * scale, center = point(12f, 5.5f))
-                drawCircle(color, radius = 1.7f * scale, center = point(5f, 8f))
-                drawCircle(color, radius = 1.7f * scale, center = point(19f, 8f))
-                line(8f, 12f, 10f, 10f)
-                line(10f, 10f, 14f, 10f)
-                line(14f, 10f, 16f, 12f)
-                line(8f, 12f, 8f, 18f)
-                line(16f, 12f, 16f, 18f)
-                line(8f, 18f, 16f, 18f)
-                line(2.5f, 17f, 5.5f, 17f)
-                line(18.5f, 17f, 21.5f, 17f)
-                line(5f, 13f, 6.5f, 12f)
-                line(19f, 13f, 17.5f, 12f)
-            }
-
-            Destination.Scorecard -> {
-                line(4f, 19f, 9f, 14f)
-                line(9f, 14f, 13f, 16f)
-                line(13f, 16f, 20f, 8f)
-                line(16.5f, 8f, 20f, 8f)
-                line(20f, 8f, 20f, 11.5f)
-                line(6f, 7f, 6f, 11f)
-                line(4f, 9f, 8f, 9f)
-                line(18f, 3f, 18f, 6f)
-                line(16.5f, 4.5f, 19.5f, 4.5f)
-            }
-        }
+    val imageVector = when (destination) {
+        Destination.Twin -> Icons.Filled.AccessibilityNew
+        Destination.Coach -> Icons.Filled.GraphicEq
+        Destination.Squad -> Icons.Filled.Groups
+        Destination.Scorecard -> Icons.Filled.Insights
     }
+
+    Icon(
+        imageVector = imageVector,
+        contentDescription = null,
+        modifier = Modifier.size(24.dp),
+        tint = color,
+    )
 }
 
 @Composable
@@ -1292,7 +1837,18 @@ private fun DashboardHeader() {
                     .background(Primary, RoundedCornerShape(8.dp)),
                 contentAlignment = Alignment.Center,
             ) {
-                ShieldMark()
+                Icon(
+                    imageVector = Icons.Filled.Shield,
+                    contentDescription = null,
+                    modifier = Modifier.size(30.dp),
+                    tint = OnPrimary,
+                )
+                Icon(
+                    imageVector = Icons.Filled.Favorite,
+                    contentDescription = "CareVity",
+                    modifier = Modifier.size(13.dp),
+                    tint = Primary,
+                )
             }
             Text(
                 text = "CareVity",
@@ -1325,52 +1881,6 @@ private fun DashboardHeader() {
                 bordered = false,
             )
         }
-    }
-}
-
-@Composable
-private fun ShieldMark() {
-    Canvas(modifier = Modifier.size(28.dp)) {
-        val shield = Path().apply {
-            moveTo(size.width * 0.50f, size.height * 0.08f)
-            cubicTo(
-                size.width * 0.38f,
-                size.height * 0.18f,
-                size.width * 0.22f,
-                size.height * 0.18f,
-                size.width * 0.12f,
-                size.height * 0.22f,
-            )
-            lineTo(size.width * 0.12f, size.height * 0.48f)
-            cubicTo(
-                size.width * 0.12f,
-                size.height * 0.72f,
-                size.width * 0.28f,
-                size.height * 0.88f,
-                size.width * 0.50f,
-                size.height * 0.96f,
-            )
-            cubicTo(
-                size.width * 0.72f,
-                size.height * 0.88f,
-                size.width * 0.88f,
-                size.height * 0.72f,
-                size.width * 0.88f,
-                size.height * 0.48f,
-            )
-            lineTo(size.width * 0.88f, size.height * 0.22f)
-            cubicTo(
-                size.width * 0.78f,
-                size.height * 0.18f,
-                size.width * 0.62f,
-                size.height * 0.18f,
-                size.width * 0.50f,
-                size.height * 0.08f,
-            )
-            close()
-        }
-
-        drawPath(shield, OnPrimary)
     }
 }
 
@@ -1422,6 +1932,8 @@ private fun HeaderChip(
 
 @Composable
 private fun HabitPillarsSection(modifier: Modifier = Modifier) {
+    var waterLiters by remember { mutableStateOf(2.0) }
+
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -1453,35 +1965,154 @@ private fun HabitPillarsSection(modifier: Modifier = Modifier) {
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                HabitCard(modifier = Modifier.weight(1f))
-                HabitCard(modifier = Modifier.weight(1f))
+                HabitMetricCard(
+                    modifier = Modifier.weight(1f),
+                    icon = Icons.AutoMirrored.Filled.DirectionsWalk,
+                    iconColor = Primary,
+                    trackingLabel = "Passive",
+                    value = "6,840",
+                    detail = "of 8,000 steps",
+                    progress = 6840f / 8000f,
+                    progressColor = Primary,
+                )
+                HabitMetricCard(
+                    modifier = Modifier.weight(1f),
+                    icon = Icons.Filled.Bedtime,
+                    iconColor = Primary,
+                    trackingLabel = "Auto-sync",
+                    value = "7h 20m",
+                    detail = "Target 7h 30m",
+                    progress = (7f * 60f + 20f) / (7f * 60f + 30f),
+                    progressColor = Secondary,
+                )
             }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                HabitCard(modifier = Modifier.weight(1f))
-                HabitCard(modifier = Modifier.weight(1f))
+                HabitMetricCard(
+                    modifier = Modifier.weight(1f),
+                    icon = Icons.Filled.WaterDrop,
+                    iconColor = Secondary,
+                    trackingLabel = null,
+                    value = String.format(java.util.Locale.ROOT, "%.1f L", waterLiters),
+                    detail = "of 2.5 L goal",
+                    progress = (waterLiters / 2.5).toFloat(),
+                    progressColor = Secondary,
+                    actionLabel = "+250ml",
+                    onAction = {
+                        if (waterLiters < 3.0) {
+                            waterLiters = (waterLiters + 0.25).coerceAtMost(3.0)
+                        }
+                    },
+                )
+                HabitMetricCard(
+                    modifier = Modifier.weight(1f),
+                    icon = Icons.Filled.Smartphone,
+                    iconColor = Secondary,
+                    trackingLabel = "-18% wk",
+                    value = "3h 40m",
+                    detail = "Under 4h limit",
+                    progress = (3f * 60f + 40f) / (4f * 60f),
+                    progressColor = Secondary,
+                    trackingLabelColor = Secondary,
+                )
             }
         }
     }
 }
 
 @Composable
-private fun HabitCard(modifier: Modifier = Modifier) {
-    Box(
+private fun HabitMetricCard(
+    modifier: Modifier = Modifier,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    iconColor: Color,
+    trackingLabel: String?,
+    value: String,
+    detail: String,
+    progress: Float,
+    progressColor: Color,
+    actionLabel: String? = null,
+    trackingLabelColor: Color = Muted,
+    onAction: (() -> Unit)? = null,
+) {
+    Column(
         modifier = modifier
-            .height(124.dp)
-            .border(
-                width = 1.dp,
-                color = Border,
-                shape = RoundedCornerShape(12.dp),
+            .height(148.dp)
+            .background(Surface, RoundedCornerShape(10.dp))
+            .border(1.dp, Border, RoundedCornerShape(10.dp))
+            .padding(12.dp),
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+                tint = iconColor,
             )
-            .background(
-                color = Surface,
-                shape = RoundedCornerShape(12.dp),
-            ),
-    )
+            when {
+                actionLabel != null && onAction != null -> Box(
+                    modifier = Modifier
+                        .background(PrimaryContainer, RoundedCornerShape(6.dp))
+                        .clickable(onClick = onAction)
+                        .padding(horizontal = 8.dp, vertical = 5.dp),
+                ) {
+                    Text(
+                        text = actionLabel,
+                        color = Color(0xFF99F6E4),
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                trackingLabel != null -> Text(
+                    text = trackingLabel,
+                    color = trackingLabelColor,
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 9.sp,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = value,
+                color = OnSurface,
+                fontFamily = FontFamily.Monospace,
+                fontSize = 19.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false,
+            )
+            Text(
+                text = detail,
+                color = Muted,
+                fontSize = 11.sp,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(5.dp)
+                .background(SurfaceLow, RoundedCornerShape(999.dp)),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(progress.coerceIn(0f, 1f))
+                    .height(5.dp)
+                    .background(progressColor, RoundedCornerShape(999.dp)),
+            )
+        }
+    }
 }
 
 @Preview(showBackground = true, widthDp = 390, heightDp = 844)
