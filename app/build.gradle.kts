@@ -4,6 +4,10 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+layout.buildDirectory.set(
+    file("${System.getProperty("user.home")}/.gradle/carevity-build/app")
+)
+
 android {
     namespace = "com.carevity.dashboard"
     compileSdk = 35

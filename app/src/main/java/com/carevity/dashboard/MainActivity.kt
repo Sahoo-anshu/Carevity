@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -31,12 +32,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
 import androidx.compose.material.icons.filled.AccessibilityNew
 import androidx.compose.material.icons.filled.Bedtime
-import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.PersonAdd
-import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Smartphone
 import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material3.Icon
@@ -63,6 +62,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontFamily
@@ -73,19 +73,20 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
 
-private val Obsidian = Color(0xFF11161A)
-private val Surface = Color(0xFF1A2026)
-private val Border = Color(0xFF2E3742)
-private val OnSurface = Color(0xFFF1F5F9)
-private val Secondary = Color(0xFFFB923C)
-private val Muted = Color(0xFF94A3B8)
+internal val Obsidian = Color(0xFF11161A)
+internal val Surface = Color(0xFF1A2026)
+internal val Border = Color(0xFF2E3742)
+internal val OnSurface = Color(0xFFF1F5F9)
+internal val Secondary = Color(0xFFFB923C)
+internal val Muted = Color(0xFF94A3B8)
 private val NavSurface = Color(0xFF1A2026)
 private val SurfaceLow = Color(0xFF222930)
 private val VoiceOrb = Color(0xFF202326)
-private val Primary = Color(0xFF2DD4BF)
-private val OnPrimary = Color(0xFF042F2E)
-private val PrimaryContainer = Color(0xFF134E4A)
-private const val CURRENT_USER_NAME = "Alex"
+internal val Primary = Color(0xFF2DD4BF)
+internal val OnPrimary = Color(0xFF042F2E)
+internal val PrimaryContainer = Color(0xFF134E4A)
+internal const val DEFAULT_USER_NAME = "Alex"
+internal const val DEFAULT_USER_GOAL = "Energy & Focus"
 
 private enum class Destination(
     val label: String,
@@ -102,13 +103,17 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         setContent {
-            CareVityDashboard()
+            CareVityApp()
         }
     }
 }
 
 @Composable
-fun CareVityDashboard() {
+fun CareVityDashboard(
+    userName: String = DEFAULT_USER_NAME,
+    userGoal: String = DEFAULT_USER_GOAL,
+    onSignOut: () -> Unit = {},
+) {
     var selectedDestination by remember {
         mutableStateOf(Destination.Twin)
     }
@@ -130,10 +135,14 @@ fun CareVityDashboard() {
             contentAlignment = Alignment.TopCenter,
         ) {
             when (selectedDestination) {
-                Destination.Twin -> TwinDashboard()
+                Destination.Twin -> TwinDashboard(userName = userName)
                 Destination.Coach -> AiCoachDashboard()
-                Destination.Squad -> SquadDashboard()
-                Destination.Scorecard -> ScorecardDashboard()
+                Destination.Squad -> SquadDashboard(userName = userName)
+                Destination.Scorecard -> ScorecardDashboard(
+                    userName = userName,
+                    userGoal = userGoal,
+                    onSignOut = onSignOut,
+                )
                 else -> BlankDestination()
             }
         }
@@ -251,11 +260,11 @@ private data class SquadMember(
 )
 
 @Composable
-private fun SquadDashboard() {
+private fun SquadDashboard(userName: String = DEFAULT_USER_NAME) {
     val context = LocalContext.current
     val members = listOf(
         SquadMember("Riya Sharma", 1, 4, "1,580 pts", streakDays = 21),
-        SquadMember("$CURRENT_USER_NAME (You)", 2, 3, "1,420 pts", streakDays = 18, isCurrentUser = true),
+        SquadMember("$userName (You)", 2, 3, "1,420 pts", streakDays = 18, isCurrentUser = true),
         SquadMember("Ananya Verma", 3, 2, "1,290 pts", canNudge = true),
         SquadMember("Kabir Nair", 4, 1, "980 pts", canNudge = true),
     )
@@ -518,7 +527,11 @@ private fun SquadMemberCard(
 }
 
 @Composable
-private fun ScorecardDashboard() {
+private fun ScorecardDashboard(
+    userName: String = DEFAULT_USER_NAME,
+    userGoal: String = DEFAULT_USER_GOAL,
+    onSignOut: () -> Unit = {},
+) {
     var showMonthly by remember { mutableStateOf(false) }
 
     Column(
@@ -552,7 +565,7 @@ private fun ScorecardDashboard() {
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        text = CURRENT_USER_NAME.take(1),
+                        text = userName.take(1).uppercase(),
                         color = Primary,
                         fontSize = 22.sp,
                         fontWeight = FontWeight.Bold,
@@ -560,13 +573,13 @@ private fun ScorecardDashboard() {
                 }
                 Column {
                     Text(
-                        text = CURRENT_USER_NAME,
+                        text = userName,
                         color = OnSurface,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
-                        text = "Energy & Focus · BMI 22.4",
+                        text = "$userGoal · BMI 22.4",
                         color = Muted,
                         fontSize = 12.sp,
                     )
@@ -660,6 +673,20 @@ private fun ScorecardDashboard() {
                         subtitle = "English + Hinglish",
                         trailing = "›",
                         trailingColor = Muted,
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(Border),
+                    )
+                    ScorecardSettingRow(
+                        title = "Account Sign Out",
+                        subtitle = "Return to sign up / switch account",
+                        trailing = "Sign Out",
+                        trailingColor = Secondary,
+                        iconText = "⇄",
+                        onClick = onSignOut,
                     )
                 }
             }
@@ -854,10 +881,15 @@ private fun ScorecardSettingRow(
     subtitle: String,
     trailing: String,
     trailingColor: Color,
+    iconText: String? = null,
+    onClick: (() -> Unit)? = null,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .then(
+                if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier,
+            )
             .padding(horizontal = 14.dp, vertical = 13.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -869,7 +901,7 @@ private fun ScorecardSettingRow(
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                text = if (title.startsWith("Phone")) "◉" else "文",
+                text = iconText ?: if (title.startsWith("Phone")) "◉" else "文",
                 color = Primary,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
@@ -1324,7 +1356,7 @@ private fun ChallengeHubContent(
         }
 
 @Composable
-private fun TwinDashboard() {
+private fun TwinDashboard(userName: String = DEFAULT_USER_NAME) {
     Column(
         modifier = Modifier
             .widthIn(max = 390.dp)
@@ -1338,6 +1370,7 @@ private fun TwinDashboard() {
 
         TwinHeroCard(
             modifier = Modifier.padding(horizontal = 16.dp),
+            userName = userName,
         )
 
         Spacer(modifier = Modifier.height(28.dp))
@@ -1355,7 +1388,10 @@ private fun TwinDashboard() {
 }
 
 @Composable
-private fun TwinHeroCard(modifier: Modifier = Modifier) {
+private fun TwinHeroCard(
+    modifier: Modifier = Modifier,
+    userName: String = DEFAULT_USER_NAME,
+) {
         var showToday by remember { mutableStateOf(true) }
 
         Column(
@@ -1373,7 +1409,7 @@ private fun TwinHeroCard(modifier: Modifier = Modifier) {
             ) {
                 Column {
                     Text(
-                        text = "$CURRENT_USER_NAME's Digital Twin",
+                        text = "$userName's Digital Twin",
                         color = OnSurface,
                         fontSize = 22.sp,
                         fontWeight = FontWeight.Bold,
@@ -1826,38 +1862,11 @@ private fun DashboardHeader() {
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            modifier = Modifier.padding(start = 0.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .background(Primary, RoundedCornerShape(8.dp)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Shield,
-                    contentDescription = null,
-                    modifier = Modifier.size(30.dp),
-                    tint = OnPrimary,
-                )
-                Icon(
-                    imageVector = Icons.Filled.Favorite,
-                    contentDescription = "CareVity",
-                    modifier = Modifier.size(13.dp),
-                    tint = Primary,
-                )
-            }
-            Text(
-                text = "CareVity",
-                color = OnSurface,
-                fontSize = 22.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(bottom = 8.dp),
-            )
-        }
+        Image(
+            painter = painterResource(id = R.drawable.carevity_header_logo),
+            contentDescription = "Carevity logo",
+            modifier = Modifier.size(width = 140.dp, height = 48.dp),
+        )
 
         Row(
             modifier = Modifier.padding(end = 0.dp),
