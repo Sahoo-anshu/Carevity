@@ -87,6 +87,7 @@ internal val OnPrimary = Color(0xFF042F2E)
 internal val PrimaryContainer = Color(0xFF134E4A)
 internal const val DEFAULT_USER_NAME = "Alex"
 internal const val DEFAULT_USER_GOAL = "Energy & Focus"
+internal const val DEFAULT_USER_BMI = "22.4"
 
 private enum class Destination(
     val label: String,
@@ -112,6 +113,7 @@ class MainActivity : ComponentActivity() {
 fun CareVityDashboard(
     userName: String = DEFAULT_USER_NAME,
     userGoal: String = DEFAULT_USER_GOAL,
+    userBmi: String = DEFAULT_USER_BMI,
     onSignOut: () -> Unit = {},
 ) {
     var selectedDestination by remember {
@@ -141,6 +143,7 @@ fun CareVityDashboard(
                 Destination.Scorecard -> ScorecardDashboard(
                     userName = userName,
                     userGoal = userGoal,
+                    userBmi = userBmi,
                     onSignOut = onSignOut,
                 )
                 else -> BlankDestination()
@@ -530,6 +533,7 @@ private fun SquadMemberCard(
 private fun ScorecardDashboard(
     userName: String = DEFAULT_USER_NAME,
     userGoal: String = DEFAULT_USER_GOAL,
+    userBmi: String = DEFAULT_USER_BMI,
     onSignOut: () -> Unit = {},
 ) {
     var showMonthly by remember { mutableStateOf(false) }
@@ -579,7 +583,7 @@ private fun ScorecardDashboard(
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
-                        text = "$userGoal · BMI 22.4",
+                        text = "$userGoal · BMI $userBmi",
                         color = Muted,
                         fontSize = 12.sp,
                     )
