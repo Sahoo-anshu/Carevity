@@ -3,9 +3,10 @@ package com.carevity.dashboard
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.Canvas
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -35,6 +36,7 @@ import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Insights
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Smartphone
 import androidx.compose.material.icons.filled.WaterDrop
@@ -46,10 +48,13 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import android.speech.RecognizerIntent
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -57,9 +62,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -70,21 +72,50 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.delay
-import kotlin.time.Duration.Companion.milliseconds
 
-internal val Obsidian = Color(0xFF11161A)
-internal val Surface = Color(0xFF1A2026)
-internal val Border = Color(0xFF2E3742)
-internal val OnSurface = Color(0xFFF1F5F9)
-internal val Secondary = Color(0xFFFB923C)
-internal val Muted = Color(0xFF94A3B8)
-private val NavSurface = Color(0xFF1A2026)
-private val SurfaceLow = Color(0xFF222930)
-private val VoiceOrb = Color(0xFF202326)
-internal val Primary = Color(0xFF2DD4BF)
-internal val OnPrimary = Color(0xFF042F2E)
-internal val PrimaryContainer = Color(0xFF134E4A)
+internal var Obsidian by mutableStateOf(Color(0xFF11161A))
+internal var Surface by mutableStateOf(Color(0xFF1A2026))
+internal var Border by mutableStateOf(Color(0xFF2E3742))
+internal var OnSurface by mutableStateOf(Color(0xFFF1F5F9))
+internal var Secondary by mutableStateOf(Color(0xFFFB923C))
+internal var Muted by mutableStateOf(Color(0xFF94A3B8))
+private var NavSurface by mutableStateOf(Color(0xFF1A2026))
+private var SurfaceLow by mutableStateOf(Color(0xFF222930))
+internal var Primary by mutableStateOf(Color(0xFF2DD4BF))
+internal var OnPrimary by mutableStateOf(Color(0xFF042F2E))
+internal var PrimaryContainer by mutableStateOf(Color(0xFF134E4A))
+
+internal fun applyAppTheme(isLight: Boolean) {
+    if (isLight) {
+        Obsidian = Color(0xFFFFFFFF)
+        Surface = Color(0xFFF8FAFC)
+        Border = Color(0xFFCBD5E1)
+        OnSurface = Color(0xFF172033)
+        Secondary = Color(0xFF064E3B)
+        Muted = Color(0xFF526078)
+        NavSurface = Color(0xFFFFFFFF)
+        SurfaceLow = Color(0xFFEFF4FA)
+        Primary = Color(0xFF064E3B)
+        OnPrimary = Color(0xFFFFFFFF)
+        PrimaryContainer = Color(0xFF2DD4BF)
+        SurfaceLowField = Color(0xFFF8FAFC)
+        ProgressTrack = Color(0xFFDCE5F0)
+    } else {
+        Obsidian = Color(0xFF11161A)
+        Surface = Color(0xFF1A2026)
+        Border = Color(0xFF2E3742)
+        OnSurface = Color(0xFFF1F5F9)
+        Secondary = Color(0xFFFB923C)
+        Muted = Color(0xFF94A3B8)
+        NavSurface = Color(0xFF1A2026)
+        SurfaceLow = Color(0xFF222930)
+        Primary = Color(0xFF2DD4BF)
+        OnPrimary = Color(0xFF042F2E)
+        PrimaryContainer = Color(0xFF134E4A)
+        SurfaceLowField = Color(0xFF222930)
+        ProgressTrack = Color(0xFF303A44)
+    }
+}
 internal const val DEFAULT_USER_NAME = "Alex"
 internal const val DEFAULT_USER_GOAL = "Energy & Focus"
 internal const val DEFAULT_USER_BMI = "22.4"
@@ -95,7 +126,7 @@ private enum class Destination(
     Twin("Twin"),
     Coach("Coach"),
     Squad("Squad"),
-    Scorecard("Scorecard"),
+    Scorecard("Profile"),
 }
 
 class MainActivity : ComponentActivity() {
@@ -114,6 +145,8 @@ fun CareVityDashboard(
     userName: String = DEFAULT_USER_NAME,
     userGoal: String = DEFAULT_USER_GOAL,
     userBmi: String = DEFAULT_USER_BMI,
+    isLightTheme: Boolean = false,
+    onThemeChanged: (Boolean) -> Unit = {},
     onSignOut: () -> Unit = {},
 ) {
     var selectedDestination by remember {
@@ -144,6 +177,8 @@ fun CareVityDashboard(
                     userName = userName,
                     userGoal = userGoal,
                     userBmi = userBmi,
+                    isLightTheme = isLightTheme,
+                    onThemeChanged = onThemeChanged,
                     onSignOut = onSignOut,
                 )
                 else -> BlankDestination()
@@ -154,19 +189,15 @@ fun CareVityDashboard(
 
 @Composable
 private fun AiCoachDashboard() {
-    var selectedLanguage by remember { mutableStateOf("English") }
-    var isPreviewing by remember { mutableStateOf(false) }
-    var transcript by remember { mutableStateOf<String?>(null) }
-    var coachReply by remember { mutableStateOf<String?>(null) }
+    var draft by remember { mutableStateOf("") }
+    val messages = remember { mutableStateListOf<ChatMessage>() }
 
-    LaunchedEffect(isPreviewing, selectedLanguage) {
-        if (isPreviewing) {
-            delay(1_600.milliseconds)
-            val demoTurn = voiceDemoTurn(selectedLanguage)
-            transcript = demoTurn.first
-            coachReply = demoTurn.second
-            isPreviewing = false
-        }
+    fun sendMessage(message: String = draft) {
+        val cleanMessage = message.trim()
+        if (cleanMessage.isEmpty()) return
+        messages.add(ChatMessage(text = cleanMessage, fromUser = true))
+        messages.add(ChatMessage(text = chatCoachReply(cleanMessage), fromUser = false))
+        draft = ""
     }
 
     Column(
@@ -177,9 +208,7 @@ private fun AiCoachDashboard() {
             .padding(top = 32.dp),
     ) {
         DashboardHeader()
-
         Spacer(modifier = Modifier.height(36.dp))
-
         Column(
             modifier = Modifier.padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -189,66 +218,102 @@ private fun AiCoachDashboard() {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = "AI Voice Coach",
-                    color = OnSurface,
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text(
-                    text = "MULTILINGUAL",
-                    color = Secondary,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                )
+                Text("AI Chat Coach", color = OnSurface, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text("WELLNESS GUIDE", color = Secondary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("English", "हिन्दी", "Hinglish").forEach { language ->
-                    VoiceLanguageChip(
-                        text = language,
-                        selected = language == selectedLanguage,
-                        onClick = { selectedLanguage = language },
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(440.dp)
+                    .background(Surface, RoundedCornerShape(16.dp))
+                    .border(1.dp, Border, RoundedCornerShape(16.dp))
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (messages.isEmpty()) {
+                    Text(
+                        text = "Hi! I'm your wellness coach. What would you like help with today?",
+                        color = Muted,
+                        fontSize = 14.sp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .background(Obsidian, RoundedCornerShape(12.dp))
+                            .padding(14.dp),
                     )
+                    Text("Try asking", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ChatSuggestionChip("Help me sleep") { sendMessage("Help me sleep better") }
+                        ChatSuggestionChip("I feel tired") { sendMessage("I feel tired") }
+                    }
+                } else {
+                    Column(
+                        modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        messages.forEach { message -> ChatMessageBubble(message) }
+                    }
                 }
-            }
-
-            VoiceCoachPanel(
-                isPreviewing = isPreviewing,
-                transcript = transcript,
-                coachReply = coachReply,
-                onMicClick = {
-                    if (isPreviewing) {
-                        isPreviewing = false
-                    } else {
-                        transcript = null
-                        coachReply = null
-                        isPreviewing = true
-                    }
-                },
-            )
-
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = "TRY ASKING",
-                    color = Muted,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    VoicePromptChip("Log my water") {
-                        isPreviewing = false
-                        transcript = "Log my water"
-                        coachReply = promptDemoReply("Log my water", selectedLanguage)
-                    }
-                    VoicePromptChip("I'm feeling tired") {
-                        isPreviewing = false
-                        transcript = "I'm feeling tired"
-                        coachReply = promptDemoReply("I'm feeling tired", selectedLanguage)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Obsidian, RoundedCornerShape(12.dp))
+                        .padding(start = 8.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TextField(
+                        value = draft,
+                        onValueChange = { draft = it },
+                        modifier = Modifier.weight(1f),
+                        placeholder = { Text("Message your coach", color = Muted) },
+                        maxLines = 3,
+                        colors = TextFieldDefaults.colors(
+                            focusedContainerColor = Color.Transparent,
+                            unfocusedContainerColor = Color.Transparent,
+                            focusedIndicatorColor = Color.Transparent,
+                            unfocusedIndicatorColor = Color.Transparent,
+                            focusedTextColor = OnSurface,
+                            unfocusedTextColor = OnSurface,
+                            cursorColor = Primary,
+                        ),
+                    )
+                    Button(onClick = { sendMessage() }, enabled = draft.isNotBlank()) {
+                        Text("Send")
                     }
                 }
             }
         }
+    }
+}
+
+private data class ChatMessage(val text: String, val fromUser: Boolean)
+
+@Composable
+private fun ChatMessageBubble(message: ChatMessage) {
+    Box(
+        modifier = Modifier.fillMaxWidth(),
+        contentAlignment = if (message.fromUser) Alignment.CenterEnd else Alignment.CenterStart,
+    ) {
+        Text(
+            text = message.text,
+            color = if (message.fromUser) OnPrimary else OnSurface,
+            fontSize = 14.sp,
+            modifier = Modifier
+                .widthIn(max = 280.dp)
+                .background(if (message.fromUser) Primary else Obsidian, RoundedCornerShape(14.dp))
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+        )
+    }
+}
+
+private fun chatCoachReply(message: String): String {
+    val normalized = message.lowercase()
+    return when {
+        "sleep" in normalized -> "A steady bedtime can help. Try dimming screens before bed and keeping your wake-up time consistent. What usually makes it hard to wind down?"
+        "tired" in normalized || "energy" in normalized -> "Sorry you're feeling low on energy. Try a glass of water and a short stretch, then check in with how you feel."
+        "water" in normalized || "drink" in normalized -> "Taking regular small sips can make hydration easier. Would a reminder during your day help?"
+        else -> "I'm here to help with your wellness goals. Tell me a little more about what you'd like to work on."
     }
 }
 
@@ -320,7 +385,7 @@ private fun SquadDashboard(userName: String = DEFAULT_USER_NAME) {
                     ) {
                         Text(
                             text = "1.5x Boost",
-                            color = Color(0xFF99F6E4),
+                            color = Primary,
                             fontFamily = FontFamily.Monospace,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
@@ -372,7 +437,7 @@ private fun SquadDashboard(userName: String = DEFAULT_USER_NAME) {
                         type = "text/plain"
                         putExtra(
                             Intent.EXTRA_TEXT,
-                            "Join my squad, Founders & Night Owls, on CareVity! Let's build healthier habits together.",
+                            "Join my squad, Founders & Night Owls, on CareVity AI! Let's build healthier habits together.",
                         )
                     }
                     context.startActivity(
@@ -519,7 +584,7 @@ private fun SquadMemberCard(
                 ) {
                     Text(
                         text = if (isNudged) "Nudged ✓" else "Nudge",
-                        color = if (isNudged) Color(0xFF99F6E4) else Primary,
+                        color = Primary,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
@@ -534,6 +599,8 @@ private fun ScorecardDashboard(
     userName: String = DEFAULT_USER_NAME,
     userGoal: String = DEFAULT_USER_GOAL,
     userBmi: String = DEFAULT_USER_BMI,
+    isLightTheme: Boolean = false,
+    onThemeChanged: (Boolean) -> Unit = {},
     onSignOut: () -> Unit = {},
 ) {
     var showMonthly by remember { mutableStateOf(false) }
@@ -596,7 +663,7 @@ private fun ScorecardDashboard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "Health Scorecard",
+                    text = "Profile & Progress",
                     color = OnSurface,
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
@@ -673,10 +740,11 @@ private fun ScorecardDashboard(
                             .background(Border),
                     )
                     ScorecardSettingRow(
-                        title = "Voice Coach Language",
-                        subtitle = "English + Hinglish",
-                        trailing = "›",
-                        trailingColor = Muted,
+                        title = "App Theme",
+                        subtitle = if (isLightTheme) "White background with teal accents" else "Dark appearance",
+                        trailing = if (isLightTheme) "LIGHT" else "DARK",
+                        trailingColor = Primary,
+                        onClick = { onThemeChanged(!isLightTheme) },
                     )
                     Box(
                         modifier = Modifier
@@ -929,39 +997,6 @@ private fun ScorecardSettingRow(
     }
 }
 
-private fun voiceDemoTurn(language: String): Pair<String, String> = when (language) {
-    "हिन्दी" -> Pair(
-        "आज सुबह बहुत व्यस्त थी और ऊर्जा कम लग रही है।",
-        "5 मिनट का स्ट्रेच ब्रेक लें और एक गिलास पानी पिएँ। आज के लक्ष्य हल्के रखेंगे।",
-    )
-    "Hinglish" -> Pair(
-        "Aaj morning bahut busy thi aur energy low lag rahi hai.",
-        "5-minute stretch break lo aur ek glass paani piyo. Aaj goals ko manageable rakhte hain.",
-    )
-    else -> Pair(
-        "I had a busy morning and feel low on energy.",
-        "Try a short stretch break and a glass of water. We'll keep today's goals manageable.",
-    )
-}
-
-private fun promptDemoReply(prompt: String, language: String): String = when (language) {
-    "हिन्दी" -> if (prompt == "Log my water") {
-        "पानी पीने का अच्छा रिमाइंडर। दिनभर थोड़ा-थोड़ा पानी पीते रहें।"
-    } else {
-        "थोड़ा स्ट्रेच करें और पानी पिएँ। आज अपने लक्ष्य आराम से पूरे करें।"
-    }
-    "Hinglish" -> if (prompt == "Log my water") {
-        "Paani peene ka achha reminder. Din bhar thoda-thoda paani peete raho."
-    } else {
-        "Thoda stretch karo aur paani piyo. Aaj goals ko manageable rakhte hain."
-    }
-    else -> if (prompt == "Log my water") {
-        "Good hydration reminder. Keep sipping water through the day."
-    } else {
-        "Try a short stretch and a glass of water. Keep today's goals manageable."
-    }
-}
-
 @Composable
 private fun ChallengeHubContent(
     modifier: Modifier = Modifier,
@@ -974,7 +1009,7 @@ private fun ChallengeHubContent(
             Text(
                 text = "Challenges Hub",
                 color = OnSurface,
-                fontSize = 24.sp,
+                fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
             )
             Text(
@@ -1377,6 +1412,10 @@ private fun TwinDashboard(userName: String = DEFAULT_USER_NAME) {
             userName = userName,
         )
 
+        Spacer(modifier = Modifier.height(16.dp))
+
+        TwinVoiceCoachCard(modifier = Modifier.padding(horizontal = 16.dp))
+
         Spacer(modifier = Modifier.height(28.dp))
 
         HabitPillarsSection(
@@ -1388,6 +1427,87 @@ private fun TwinDashboard(userName: String = DEFAULT_USER_NAME) {
         ChallengeHubContent(
             modifier = Modifier.padding(horizontal = 16.dp),
         )
+    }
+}
+
+@Composable
+private fun TwinVoiceCoachCard(modifier: Modifier = Modifier) {
+    var spokenQuestion by remember { mutableStateOf<String?>(null) }
+    var coachAnswer by remember { mutableStateOf<String?>(null) }
+    var statusMessage by remember { mutableStateOf<String?>(null) }
+
+    val speechLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        val recognizedText = result.data
+            ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+            ?.firstOrNull()
+            ?.trim()
+        if (result.resultCode == android.app.Activity.RESULT_OK && !recognizedText.isNullOrBlank()) {
+            spokenQuestion = recognizedText
+            coachAnswer = chatCoachReply(recognizedText)
+            statusMessage = null
+        } else {
+            statusMessage = "I didn't catch that. Tap the mic and try again."
+        }
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(Surface, RoundedCornerShape(16.dp))
+            .border(1.dp, Border, RoundedCornerShape(16.dp))
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("AI Voice Coach", color = OnSurface, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text("Ask anything about your wellness", color = Muted, fontSize = 13.sp)
+            }
+            Button(
+                onClick = {
+                    spokenQuestion = null
+                    coachAnswer = null
+                    statusMessage = null
+                    val speechIntent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                        putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                        putExtra(RecognizerIntent.EXTRA_PROMPT, "Ask your AI wellness coach")
+                    }
+                    try {
+                        speechLauncher.launch(speechIntent)
+                    } catch (_: android.content.ActivityNotFoundException) {
+                        statusMessage = "Speech recognition isn't available on this device."
+                    }
+                },
+                shape = CircleShape,
+                modifier = Modifier.size(54.dp),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Primary, contentColor = OnPrimary),
+            ) {
+                Icon(Icons.Filled.Mic, contentDescription = "Ask the voice coach")
+            }
+        }
+
+        statusMessage?.let { Text(it, color = Secondary, fontSize = 13.sp) }
+        if (spokenQuestion != null && coachAnswer != null) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Obsidian, RoundedCornerShape(12.dp))
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text("YOU ASKED", color = Primary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text(spokenQuestion.orEmpty(), color = OnSurface, fontSize = 14.sp)
+                Text("AI COACH", color = Secondary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text(coachAnswer.orEmpty(), color = Muted, fontSize = 14.sp)
+            }
+        }
     }
 }
 
@@ -1520,180 +1640,7 @@ private fun TwinHeroCard(
 }
 
 @Composable
-private fun VoiceLanguageChip(
-    text: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    Box(
-        modifier = Modifier
-            .background(
-                color = if (selected) Primary else Surface,
-                shape = RoundedCornerShape(999.dp),
-            )
-            .border(
-                width = 1.dp,
-                color = if (selected) Primary else Border,
-                shape = RoundedCornerShape(999.dp),
-            )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 9.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = text,
-            color = if (selected) OnPrimary else OnSurface,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-        )
-    }
-}
-
-@Composable
-private fun VoiceCoachPanel(
-    isPreviewing: Boolean,
-    transcript: String?,
-    coachReply: String?,
-    onMicClick: () -> Unit,
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(Surface, RoundedCornerShape(16.dp))
-            .border(1.dp, Border, RoundedCornerShape(16.dp))
-            .padding(horizontal = 20.dp, vertical = 24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .background(PrimaryContainer, RoundedCornerShape(999.dp))
-                .padding(horizontal = 12.dp, vertical = 6.dp),
-        ) {
-            Text(
-                text = when {
-                    isPreviewing -> "PREVIEWING DEMO"
-                    coachReply != null -> "DEMO REPLY READY"
-                    else -> "FRONTEND DEMO"
-                },
-                color = Primary,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
-            )
-        }
-
-        Box(
-            modifier = Modifier
-                .size(156.dp)
-                .background(VoiceOrb, CircleShape)
-                .border(
-                    width = if (isPreviewing) 3.dp else 0.dp,
-                    color = Primary,
-                    shape = CircleShape,
-                )
-                .clickable(onClick = onMicClick),
-            contentAlignment = Alignment.Center,
-        ) {
-            VoiceMicIcon()
-        }
-
-        Text(
-            text = "How can I help today?",
-            color = OnSurface,
-            fontSize = 20.sp,
-            fontWeight = FontWeight.Bold,
-        )
-        Text(
-            text = when {
-                isPreviewing -> "Generating a sample coach reply…"
-                transcript != null -> "Demo only · no audio was recorded."
-                else -> "Tap the mic to preview a conversation. No audio is recorded."
-            },
-            color = Muted,
-            fontSize = 13.sp,
-            textAlign = TextAlign.Center,
-        )
-
-        if (transcript != null && coachReply != null) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Obsidian, RoundedCornerShape(12.dp))
-                    .padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    text = "YOU",
-                    color = Primary,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text(
-                    text = transcript,
-                    color = OnSurface,
-                    fontSize = 13.sp,
-                )
-                Text(
-                    text = "CARE VITY COACH · DEMO",
-                    color = Secondary,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text(
-                    text = coachReply,
-                    color = Muted,
-                    fontSize = 13.sp,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun VoiceMicIcon() {
-    Canvas(modifier = Modifier.size(112.dp)) {
-        drawVoiceMic(OnSurface)
-    }
-}
-
-private fun DrawScope.drawVoiceMic(color: Color) {
-    val scale = size.minDimension / 24f
-    val stroke = 1.4f * scale
-    val micBody = Path().apply {
-        moveTo(12f * scale, 2f * scale)
-        quadraticTo(8.5f * scale, 2f * scale, 8.5f * scale, 5.5f * scale)
-        lineTo(8.5f * scale, 12f * scale)
-        quadraticTo(8.5f * scale, 15.5f * scale, 12f * scale, 15.5f * scale)
-        quadraticTo(15.5f * scale, 15.5f * scale, 15.5f * scale, 12f * scale)
-        lineTo(15.5f * scale, 5.5f * scale)
-        quadraticTo(15.5f * scale, 2f * scale, 12f * scale, 2f * scale)
-        close()
-    }
-    drawPath(
-        path = micBody,
-        color = color,
-        style = Stroke(width = stroke, cap = StrokeCap.Round),
-    )
-    val micStand = Path().apply {
-        moveTo(5f * scale, 10f * scale)
-        lineTo(5f * scale, 12f * scale)
-        quadraticTo(5f * scale, 18.5f * scale, 12f * scale, 18.5f * scale)
-        quadraticTo(19f * scale, 18.5f * scale, 19f * scale, 12f * scale)
-        lineTo(19f * scale, 10f * scale)
-        moveTo(12f * scale, 18.5f * scale)
-        lineTo(12f * scale, 22f * scale)
-        moveTo(8f * scale, 22f * scale)
-        lineTo(16f * scale, 22f * scale)
-    }
-    drawPath(
-        path = micStand,
-        color = color,
-        style = Stroke(width = stroke, cap = StrokeCap.Round),
-    )
-}
-
-@Composable
-private fun VoicePromptChip(
+private fun ChatSuggestionChip(
     text: String,
     onClick: () -> Unit,
 ) {
@@ -1866,11 +1813,23 @@ private fun DashboardHeader() {
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Image(
-            painter = painterResource(id = R.drawable.carevity_header_logo),
-            contentDescription = "Carevity logo",
-            modifier = Modifier.size(width = 140.dp, height = 48.dp),
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.ic_launcher_foreground),
+                contentDescription = null,
+                modifier = Modifier.size(48.dp),
+            )
+            Text(
+                text = "CareVity AI",
+                color = OnSurface,
+                fontSize = 24.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+            )
+        }
 
         Row(
             modifier = Modifier.padding(end = 0.dp),
@@ -1990,12 +1949,12 @@ private fun HabitPillarsSection(modifier: Modifier = Modifier) {
                 )
                 HabitMetricCard(
                     modifier = Modifier.weight(1f),
-                    icon = Icons.Filled.Bedtime,
+                    icon = Icons.Filled.Groups,
                     iconColor = Primary,
-                    trackingLabel = "Auto-sync",
-                    value = "7h 20m",
-                    detail = "Target 7h 30m",
-                    progress = (7f * 60f + 20f) / (7f * 60f + 30f),
+                    trackingLabel = "Daily use",
+                    value = "1h 50m",
+                    detail = "Target 2h",
+                    progress = (1f * 60f + 50f) / (2f * 60f),
                     progressColor = Secondary,
                 )
             }
@@ -2077,7 +2036,7 @@ private fun HabitMetricCard(
                 ) {
                     Text(
                         text = actionLabel,
-                        color = Color(0xFF99F6E4),
+                        color = Primary,
                         fontFamily = FontFamily.Monospace,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.SemiBold,

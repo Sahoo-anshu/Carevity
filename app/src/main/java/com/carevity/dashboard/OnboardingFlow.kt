@@ -94,10 +94,11 @@ internal data class UserSession(
     val name: String = DEFAULT_USER_NAME,
     val email: String = "",
     val age: Int = 25,
-    val heightCm: Float = 176f,
-    val weightKg: Float = 69.5f,
+    val heightCm: Float = 0f,
+    val weightKg: Float = 0f,
     val bmi: String = DEFAULT_USER_BMI,
     val goal: String = DEFAULT_USER_GOAL,
+    val isLightTheme: Boolean = false,
 )
 
 private enum class LaunchStage {
@@ -118,6 +119,7 @@ private object AccountPreferences {
     private const val KEY_USER_WEIGHT_KG = "user_weight_kg"
     private const val KEY_USER_BMI = "user_bmi"
     private const val KEY_USER_GOAL = "user_goal"
+    private const val KEY_LIGHT_THEME = "light_theme_enabled"
 
     fun load(context: Context): UserSession {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -130,11 +132,20 @@ private object AccountPreferences {
             name = storedName,
             email = prefs.getString(KEY_USER_EMAIL, "").orEmpty(),
             age = prefs.getInt(KEY_USER_AGE, 25),
-            heightCm = prefs.getFloat(KEY_USER_HEIGHT_CM, 176f),
-            weightKg = prefs.getFloat(KEY_USER_WEIGHT_KG, 69.5f),
+            heightCm = prefs.getFloat(KEY_USER_HEIGHT_CM, 0f),
+            weightKg = prefs.getFloat(KEY_USER_WEIGHT_KG, 0f),
             bmi = storedBmi,
             goal = storedGoal,
+            isLightTheme = prefs.getBoolean(KEY_LIGHT_THEME, false),
         )
+    }
+
+    fun saveTheme(context: Context, isLightTheme: Boolean): UserSession {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_LIGHT_THEME, isLightTheme)
+            .apply()
+        return load(context)
     }
 
     fun saveAccount(
@@ -202,29 +213,33 @@ private object AccountPreferences {
             .putBoolean(KEY_IS_SIGNED_UP, false)
             .putBoolean(KEY_HAS_ONBOARDED, false)
             .apply()
-        return UserSession(isSignedUp = false, hasCompletedOnboarding = false)
+        return UserSession(
+            isSignedUp = false,
+            hasCompletedOnboarding = false,
+            isLightTheme = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .getBoolean(KEY_LIGHT_THEME, false),
+        )
     }
 }
 
 private data class WellnessGoalOption(
     val title: String,
     val icon: ImageVector,
-    val iconTint: Color,
 )
 
 private val WellnessGoals = listOf(
-    WellnessGoalOption("Energy & Focus", Icons.Filled.Bolt, Primary),
-    WellnessGoalOption("Better Sleep", Icons.Filled.Bedtime, Primary),
-    WellnessGoalOption("Active Steps", Icons.AutoMirrored.Filled.DirectionsWalk, Secondary),
-    WellnessGoalOption("Screen Balance", Icons.Filled.PhonelinkOff, Color(0xFFFDBA74)),
+    WellnessGoalOption("Energy & Focus", Icons.Filled.Bolt),
+    WellnessGoalOption("Better Sleep", Icons.Filled.Bedtime),
+    WellnessGoalOption("Active Steps", Icons.AutoMirrored.Filled.DirectionsWalk),
+    WellnessGoalOption("Screen Balance", Icons.Filled.PhonelinkOff),
 )
 
-private val SurfaceLowField = Color(0xFF222930)
-private val ProgressTrack = Color(0xFF303A44)
+internal var SurfaceLowField by mutableStateOf(Color(0xFF222930))
+internal var ProgressTrack by mutableStateOf(Color(0xFF303A44))
 private val ErrorRed = Color(0xFFF87171)
 
 /**
- * Root application router: displays the CareVity app logo first, routes new users through
+ * Root application router: displays the CareVity AI app logo first, routes new users through
  * account sign-up and onboarding baseline calibration, and routes returning users to the dashboard.
  */
 @Composable
@@ -232,6 +247,10 @@ fun CareVityApp() {
     val context = LocalContext.current
     var userSession by remember { mutableStateOf(AccountPreferences.load(context)) }
     var stage by remember { mutableStateOf(LaunchStage.LogoSplash) }
+
+    androidx.compose.runtime.SideEffect {
+        applyAppTheme(userSession.isLightTheme)
+    }
 
     when (stage) {
         LaunchStage.LogoSplash -> LogoSplashScreen(
@@ -294,6 +313,10 @@ fun CareVityApp() {
             userName = userSession.name,
             userGoal = userSession.goal,
             userBmi = userSession.bmi,
+            isLightTheme = userSession.isLightTheme,
+            onThemeChanged = { isLightTheme ->
+                userSession = AccountPreferences.saveTheme(context, isLightTheme)
+            },
             onSignOut = {
                 userSession = AccountPreferences.signOut(context)
                 stage = LaunchStage.SignUp
@@ -355,7 +378,7 @@ private fun LogoSplashScreen(
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.ic_launcher_foreground),
-                    contentDescription = "CareVity app logo",
+                    contentDescription = "CareVity AI app logo",
                     modifier = Modifier.fillMaxSize(),
                 )
             }
@@ -365,7 +388,7 @@ private fun LogoSplashScreen(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Text(
-                    text = "CareVity",
+                    text = "CareVity AI",
                     color = OnSurface,
                     fontSize = 32.sp,
                     fontWeight = FontWeight.Bold,
@@ -444,14 +467,14 @@ private fun SignUpScreen(
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.ic_launcher_foreground),
-                    contentDescription = "CareVity logo",
+                    contentDescription = "CareVity AI logo",
                     modifier = Modifier
                         .size(44.dp)
                         .clip(RoundedCornerShape(12.dp)),
                 )
                 Column {
                     Text(
-                        text = "CareVity",
+                        text = "CareVity AI",
                         color = OnSurface,
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
@@ -605,7 +628,7 @@ private fun SignUpScreen(
                     horizontalArrangement = Arrangement.Center,
                 ) {
                     Text(
-                        text = if (isSignInMode) "New to CareVity?" else "Already have an account?",
+                        text = if (isSignInMode) "New to CareVity AI?" else "Already have an account?",
                         color = Muted,
                         fontSize = 13.sp,
                     )
@@ -656,8 +679,8 @@ private fun OnboardingSetupScreen(
     val focusManager = LocalFocusManager.current
     var name by remember { mutableStateOf(initialName.ifBlank { "Aarav Mehta" }) }
     var ageText by remember { mutableStateOf(initialAge.toString()) }
-    var heightText by remember { mutableStateOf(formatCleanNumber(initialHeightCm)) }
-    var weightText by remember { mutableStateOf(formatCleanNumber(initialWeightKg)) }
+    var heightText by remember { mutableStateOf(if (initialHeightCm > 0f) formatCleanNumber(initialHeightCm) else "") }
+    var weightText by remember { mutableStateOf(if (initialWeightKg > 0f) formatCleanNumber(initialWeightKg) else "") }
     var selectedGoal by remember {
         mutableStateOf(
             WellnessGoals.firstOrNull { it.title == initialGoal }?.title ?: WellnessGoals.first().title,
@@ -898,7 +921,7 @@ private fun OnboardingSetupScreen(
                             Icon(
                                 imageVector = Icons.Filled.MonitorHeart,
                                 contentDescription = null,
-                                tint = Color(0xFF99F6E4),
+                                tint = Primary,
                                 modifier = Modifier.size(18.dp),
                             )
                         }
@@ -971,7 +994,7 @@ private fun OnboardingSetupScreen(
                                 Icon(
                                     imageVector = goal.icon,
                                     contentDescription = null,
-                                    tint = if (selected) OnPrimary else goal.iconTint,
+                                    tint = if (selected) OnPrimary else Primary,
                                     modifier = Modifier.size(18.dp),
                                 )
                                 Text(
