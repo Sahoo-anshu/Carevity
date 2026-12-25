@@ -20,15 +20,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
 import androidx.compose.material.icons.filled.AccessibilityNew
@@ -43,9 +45,6 @@ import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -67,6 +66,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -159,6 +160,7 @@ fun CareVityDashboard(
             CareVityNavigationBar(
                 selectedDestination = selectedDestination,
                 onDestinationSelected = { selectedDestination = it },
+                userName = userName,
             )
         },
     ) { innerPadding ->
@@ -205,7 +207,7 @@ private fun AiCoachDashboard() {
             .widthIn(max = 390.dp)
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(top = 32.dp),
+            .padding(top = 8.dp),
     ) {
         DashboardHeader()
         Spacer(modifier = Modifier.height(36.dp))
@@ -343,7 +345,7 @@ private fun SquadDashboard(userName: String = DEFAULT_USER_NAME) {
             .widthIn(max = 390.dp)
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(top = 32.dp, bottom = 20.dp),
+            .padding(top = 8.dp, bottom = 20.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         DashboardHeader()
@@ -610,7 +612,7 @@ private fun ScorecardDashboard(
             .widthIn(max = 390.dp)
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(top = 32.dp, bottom = 20.dp),
+            .padding(top = 8.dp, bottom = 20.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         DashboardHeader()
@@ -1396,37 +1398,26 @@ private fun ChallengeHubContent(
 
 @Composable
 private fun TwinDashboard(userName: String = DEFAULT_USER_NAME) {
-    Column(
+    LazyColumn(
         modifier = Modifier
             .widthIn(max = 390.dp)
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(top = 32.dp),
+            .fillMaxSize(),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 8.dp, bottom = 20.dp),
     ) {
-        DashboardHeader()
-
-        Spacer(modifier = Modifier.height(36.dp))
-
-        TwinHeroCard(
-            modifier = Modifier.padding(horizontal = 16.dp),
-            userName = userName,
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        TwinVoiceCoachCard(modifier = Modifier.padding(horizontal = 16.dp))
-
-        Spacer(modifier = Modifier.height(28.dp))
-
-        HabitPillarsSection(
-            modifier = Modifier.padding(horizontal = 16.dp),
-        )
-
-        Spacer(modifier = Modifier.height(28.dp))
-
-        ChallengeHubContent(
-            modifier = Modifier.padding(horizontal = 16.dp),
-        )
+        item { DashboardHeader() }
+        item { Spacer(modifier = Modifier.height(36.dp)) }
+        item {
+            TwinHeroCard(
+                modifier = Modifier.padding(horizontal = 16.dp),
+                userName = userName,
+            )
+        }
+        item { Spacer(modifier = Modifier.height(16.dp)) }
+        item { TwinVoiceCoachCard(modifier = Modifier.padding(horizontal = 16.dp)) }
+        item { Spacer(modifier = Modifier.height(28.dp)) }
+        item { HabitPillarsSection(modifier = Modifier.padding(horizontal = 16.dp)) }
+        item { Spacer(modifier = Modifier.height(28.dp)) }
+        item { ChallengeHubContent(modifier = Modifier.padding(horizontal = 16.dp)) }
     }
 }
 
@@ -1735,50 +1726,60 @@ private fun BlankDestination() {
 private fun CareVityNavigationBar(
     selectedDestination: Destination,
     onDestinationSelected: (Destination) -> Unit,
+    userName: String,
 ) {
-    NavigationBar(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .drawBehind {
-                drawLine(
-                    color = Border,
-                    start = Offset(0f, 0f),
-                    end = Offset(size.width, 0f),
-                    strokeWidth = 1.dp.toPx(),
-                )
-            },
-        containerColor = NavSurface,
-        contentColor = OnSurface,
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .height(64.dp)
+            .background(NavSurface, RoundedCornerShape(999.dp))
+            .border(1.dp, Border, RoundedCornerShape(999.dp))
+            .padding(5.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Destination.entries.forEach { destination ->
             val selected = destination == selectedDestination
 
-            NavigationBarItem(
-                selected = selected,
-                onClick = { onDestinationSelected(destination) },
-                icon = {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(999.dp))
+                    .clickable { onDestinationSelected(destination) }
+                    .semantics { contentDescription = destination.label },
+                contentAlignment = Alignment.Center,
+            ) {
+                if (selected) {
+                    Box(
+                        modifier = Modifier
+                            .size(54.dp)
+                            .background(SurfaceLow, CircleShape),
+                    )
+                }
+                if (destination == Destination.Scorecard) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .background(PrimaryContainer, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = userName.take(1).uppercase(),
+                            color = Primary,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                } else {
                     NavigationIcon(
                         destination = destination,
-                        color = if (selected) Primary else Muted,
+                        color = if (selected) OnSurface else Muted,
                     )
-                },
-                label = {
-                    Text(
-                        text = destination.label,
-                        fontSize = 12.sp,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-                colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = Primary,
-                    selectedTextColor = Primary,
-                    unselectedIconColor = Muted,
-                    unselectedTextColor = Muted,
-                    indicatorColor = Color.Transparent,
-                ),
-            )
+                }
+            }
         }
     }
 }
@@ -1797,7 +1798,7 @@ private fun NavigationIcon(
 
     Icon(
         imageVector = imageVector,
-        contentDescription = null,
+        contentDescription = destination.label,
         modifier = Modifier.size(24.dp),
         tint = color,
     )
@@ -1808,36 +1809,37 @@ private fun DashboardHeader() {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(48.dp)
-            .offset(y = 18.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
+            .height(48.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
+            modifier = Modifier.weight(1f),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Image(
                 painter = painterResource(id = R.drawable.ic_launcher_foreground),
                 contentDescription = null,
-                modifier = Modifier.size(48.dp),
+                modifier = Modifier.size(40.dp),
             )
             Text(
                 text = "CareVity AI",
                 color = OnSurface,
-                fontSize = 24.sp,
+                fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
             )
         }
 
         Row(
-            modifier = Modifier.padding(end = 0.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             HeaderChip(
-                modifier = Modifier.width(90.dp),
+                modifier = Modifier.width(80.dp),
                 icon = "🔥",
                 text = "18d",
                 containerColor = Surface,
@@ -1845,7 +1847,7 @@ private fun DashboardHeader() {
                 bordered = true,
             )
             HeaderChip(
-                modifier = Modifier.width(112.dp),
+                modifier = Modifier.width(104.dp),
                 icon = null,
                 text = "1,420 pts",
                 containerColor = PrimaryContainer,
